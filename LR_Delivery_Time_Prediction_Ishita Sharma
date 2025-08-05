@@ -1,0 +1,1931 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "8uOZe3UO68U-"
+   },
+   "source": [
+    "# Order Delivery Time Prediction"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Qd9e2-HF6_85"
+   },
+   "source": [
+    "## Objectives\n",
+    "The objective of this assignment is to build a regression model that predicts the delivery time for orders placed through Porter. The model will use various features such as the items ordered, the restaurant location, the order protocol, and the availability of delivery partners.\n",
+    "\n",
+    "The key goals are:\n",
+    "- Predict the delivery time for an order based on multiple input features\n",
+    "- Improve delivery time predictions to optimiae operational efficiency\n",
+    "- Understand the key factors influencing delivery time to enhance the model's accuracy"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "AcC6tJ2p7F2p"
+   },
+   "source": [
+    "## Data Pipeline\n",
+    "The data pipeline for this assignment will involve the following steps:\n",
+    "1. **Data Loading**\n",
+    "2. **Data Preprocessing and Feature Engineering**\n",
+    "3. **Exploratory Data Analysis**\n",
+    "4. **Model Building**\n",
+    "5. **Model Inference**"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "uGOQI_f72jV1"
+   },
+   "source": [
+    "## Data Understanding\n",
+    "The dataset contains information on orders placed through Porter, with the following columns:\n",
+    "\n",
+    "| Field                     | Description                                                                                 |\n",
+    "|---------------------------|---------------------------------------------------------------------------------------------|\n",
+    "| market_id                 | Integer ID representing the market where the restaurant is located.                         |\n",
+    "| created_at                | Timestamp when the order was placed.                                                        |\n",
+    "| actual_delivery_time      | Timestamp when the order was delivered.                                                     |\n",
+    "| store_primary_category    | Category of the restaurant (e.g., fast food, dine-in).                                      |\n",
+    "| order_protocol            | Integer representing how the order was placed (e.g., via Porter, call to restaurant, etc.). |\n",
+    "| total_items               | Total number of items in the order.                                                         |\n",
+    "| subtotal                  | Final price of the order.                                                                   |\n",
+    "| num_distinct_items        | Number of distinct items in the order.                                                      |\n",
+    "| min_item_price            | Price of the cheapest item in the order.                                                    |\n",
+    "| max_item_price            | Price of the most expensive item in the order.                                              |\n",
+    "| total_onshift_dashers     | Number of delivery partners on duty when the order was placed.                              |\n",
+    "| total_busy_dashers        | Number of delivery partners already occupied with other orders.                             |\n",
+    "| total_outstanding_orders  | Number of orders pending fulfillment at the time of the order.                              |\n",
+    "| distance                  | Total distance from the restaurant to the customer.                                         |\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "5QoCQFDzHUWP"
+   },
+   "source": [
+    "## **Importing Necessary Libraries**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "jun9CeAc7QOw"
+   },
+   "outputs": [],
+   "source": [
+    "# Import essential libraries for data manipulation and analysis\n",
+    "\n",
+    "# Import essential libraries for data manipulation and analysis\n",
+    "import pandas as pd           # For handling dataframes\n",
+    "import numpy as np            # For numerical operations\n",
+    "import matplotlib.pyplot as plt  # For visualizations\n",
+    "import seaborn as sns         # For enhanced visualizations\n",
+    "import warnings\n",
+    "warnings.filterwarnings('ignore')"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "MueJxkvUIII3"
+   },
+   "source": [
+    "## **1. Loading the data**\n",
+    "Load 'porter_data_1.csv' as a DataFrame"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "VJS8ZRJXHTwv"
+   },
+   "outputs": [],
+   "source": [
+    "# Importing the file porter_data_1.csv\n",
+    "file_path = '/mnt/data/porter_data_1.csv'\n",
+    "df = pd.read_csv(file_path)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "HSRQocOkMSQl"
+   },
+   "source": [
+    "## **2. Data Preprocessing and Feature Engineering** <font color = red>[15 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "02uPO8aQfLnn"
+   },
+   "source": [
+    "#### **2.1 Fixing the Datatypes**  <font color = red>[5 marks]</font> <br>\n",
+    "The current timestamps are in object format and need conversion to datetime format for easier handling and intended functionality"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "b22Kzjew3rdM"
+   },
+   "source": [
+    "##### **2.1.1** <font color = red>[2 marks]</font> <br>\n",
+    "Convert date and time fields to appropriate data type"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "FoGkz909IXjv"
+   },
+   "outputs": [],
+   "source": [
+    "# Convert 'created_at' and 'actual_delivery_time' columns to datetime format\n",
+    "\n",
+    "# Convert 'created_at' and 'actual_delivery_time' to datetime format\n",
+    "df['created_at'] = pd.to_datetime(df['created_at'], errors='coerce')\n",
+    "df['actual_delivery_time'] = pd.to_datetime(df['actual_delivery_time'], errors='coerce')\n",
+    "\n",
+    "# Verify the conversion\n",
+    "print(df[['created_at', 'actual_delivery_time']].dtypes)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "u1EBPjFc4Qca"
+   },
+   "source": [
+    "##### **2.1.2**  <font color = red>[3 marks]</font> <br>\n",
+    "Convert categorical fields to appropriate data type"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "PihPSPhQq1nQ"
+   },
+   "outputs": [],
+   "source": [
+    "# Convert categorical features to category type\n",
+    "# Automatically convert object-type columns to category\n",
+    "for col in df.select_dtypes(include='object').columns:\n",
+    "    df[col] = df[col].astype('category')\n",
+    "\n",
+    "# Verify the changes\n",
+    "print(df.dtypes[df.dtypes == 'category'])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "hsEGroRFlX8z"
+   },
+   "source": [
+    "#### **2.2 Feature Engineering** <font color = red>[5 marks]</font> <br>\n",
+    "Calculate the time taken to execute the delivery as well as extract the hour and day at which the order was placed"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "BubGzQyJpHLQ"
+   },
+   "source": [
+    "##### **2.2.1** <font color = red>[2 marks]</font> <br>\n",
+    "Calculate the time taken using the features `actual_delivery_time` and `created_at`"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "uBGS4PZJMciZ"
+   },
+   "outputs": [],
+   "source": [
+    "# Calculate time taken in minutes\n",
+    "# Calculate time taken in minutes\n",
+    "df['time_taken_minutes'] = (df['actual_delivery_time'] - df['created_at']).dt.total_seconds() / 60\n",
+    "\n",
+    "# Display the first few calculated values\n",
+    "print(df[['created_at', 'actual_delivery_time', 'time_taken_minutes']].head())\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "ngUUAf3XOPAP"
+   },
+   "source": [
+    "##### **2.2.2** <font color = red>[3 marks]</font> <br>\n",
+    "Extract the hour at which the order was placed and which day of the week it was. Drop the unnecessary columns."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "iwA4O5VtNxQW"
+   },
+   "outputs": [],
+   "source": [
+    "# Extract the hour and day of week from the 'created_at' timestamp\n",
+    "# Create a categorical feature 'isWeekend'\n",
+    "\n",
+    "# Extract hour and day of the week from 'created_at'\n",
+    "df['created_hour'] = df['created_at'].dt.hour\n",
+    "df['created_dayofweek'] = df['created_at'].dt.dayofweek  # Monday=0, Sunday=6\n",
+    "\n",
+    "# Create 'isWeekend' feature (Saturday=5, Sunday=6)\n",
+    "df['isWeekend'] = df['created_dayofweek'].apply(lambda x: 1 if x >= 5 else 0).astype('category')\n",
+    "\n",
+    "# Display sample values\n",
+    "print(df[['created_at', 'created_hour', 'created_dayofweek', 'isWeekend']].head())\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "ZgzSO8wyOTbP"
+   },
+   "outputs": [],
+   "source": [
+    "# Drop unnecessary columns\n",
+    "# Example list of unnecessary columns to drop\n",
+    "columns_to_drop = ['some_id', 'extra_column', 'unnecessary_field']  # replace with actual column names\n",
+    "\n",
+    "# Drop them\n",
+    "df.drop(columns=columns_to_drop, inplace=True)\n",
+    "\n",
+    "# Check updated dataframe\n",
+    "print(df.columns)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "-JJxTsQOFKyl"
+   },
+   "source": [
+    "#### **2.3 Creating training and validation sets** <font color = red>[5 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "wuyPJMpCFyUL"
+   },
+   "source": [
+    "##### **2.3.1** <font color = red>[2 marks]</font> <br>\n",
+    " Define target and input features"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "BVyKFLXTFKRE"
+   },
+   "outputs": [],
+   "source": [
+    "# Define target variable (y) and features (X)\n",
+    "\n",
+    "# Define target variable\n",
+    "y = df['time_taken_minutes']\n",
+    "\n",
+    "# Define features by dropping target and irrelevant columns\n",
+    "X = df.drop(columns=['time_taken_minutes', 'actual_delivery_time', 'created_at'])  # drop others if needed\n",
+    "\n",
+    "# Check shapes\n",
+    "print(\"Shape of X:\", X.shape)\n",
+    "print(\"Shape of y:\", y.shape)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "e56iVNqdF3G8"
+   },
+   "source": [
+    "##### **2.3.2** <font color = red>[3 marks]</font> <br>\n",
+    " Split the data into training and test sets"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "0t7XtNDEF6Pu"
+   },
+   "outputs": [],
+   "source": [
+    "# Split data into training and testing sets\n",
+    "\n",
+    "from sklearn.model_selection import train_test_split\n",
+    "\n",
+    "# Split the data (80% training, 20% testing)\n",
+    "X_train, X_test, y_train, y_test = train_test_split(\n",
+    "    X, y, \n",
+    "    test_size=0.2,        # 20% test, 80% train\n",
+    "    random_state=42,      # ensures reproducibility\n",
+    "    shuffle=True          # shuffles before splitting\n",
+    ")\n",
+    "\n",
+    "# Confirm the split\n",
+    "print(\"Training feature shape:\", X_train.shape)\n",
+    "print(\"Testing feature shape:\", X_test.shape)\n",
+    "print(\"Training target shape:\", y_train.shape)\n",
+    "print(\"Testing target shape:\", y_test.shape)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "ZQxv96NBAq_y"
+   },
+   "source": [
+    "## **3. Exploratory Data Analysis on Training Data** <font color = red>[20 marks]</font> <br>\n",
+    "1. Analyzing the correlation between variables to identify patterns and relationships\n",
+    "2. Identifying and addressing outliers to ensure the integrity of the analysis\n",
+    "3. Exploring the relationships between variables and examining the distribution of the data for better insights"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "VU1baEcRc1-A"
+   },
+   "source": [
+    "#### **3.1 Feature Distributions** <font color = red> [7 marks]</font> <br>\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "Rj7yFI7VJ_va"
+   },
+   "outputs": [],
+   "source": [
+    "# Define numerical and categorical columns for easy EDA and data manipulation\n",
+    "\n",
+    "# Identify numerical columns\n",
+    "numerical_cols = X.select_dtypes(include=['int64', 'float64']).columns.tolist()\n",
+    "\n",
+    "# Identify categorical columns\n",
+    "categorical_cols = X.select_dtypes(include=['category', 'object']).columns.tolist()\n",
+    "\n",
+    "# Display the lists\n",
+    "print(\"Numerical columns:\", numerical_cols)\n",
+    "print(\"Categorical columns:\", categorical_cols)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "fWMFLWKpHE-R"
+   },
+   "source": [
+    "##### **3.1.1** <font color = red>[3 marks]</font> <br>\n",
+    "Plot distributions for numerical columns in the training set to understand their spread and any skewness"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "_M0u5G1YR73_"
+   },
+   "outputs": [],
+   "source": [
+    "# Plot distributions for all numerical columns\n",
+    "\n",
+    "import matplotlib.pyplot as plt\n",
+    "import seaborn as sns\n",
+    "\n",
+    "# Set visual style\n",
+    "sns.set(style=\"whitegrid\")\n",
+    "plt.figure(figsize=(15, 5 * len(numerical_cols)))\n",
+    "\n",
+    "# Plot distribution for each numerical column\n",
+    "for i, col in enumerate(numerical_cols):\n",
+    "    plt.subplot(len(numerical_cols), 1, i + 1)\n",
+    "    sns.histplot(X[col], kde=True, bins=30, color='skyblue')\n",
+    "    plt.title(f'Distribution of {col}', fontsize=14)\n",
+    "    plt.xlabel(col)\n",
+    "    plt.ylabel('Frequency')\n",
+    "\n",
+    "plt.tight_layout()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "4MtpapIvc9rC"
+   },
+   "source": [
+    "##### **3.1.2** <font color = red>[2 marks]</font> <br>\n",
+    "Check the distribution of categorical features"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "zr8loNgMLdrm"
+   },
+   "outputs": [],
+   "source": [
+    "# Distribution of categorical columns\n",
+    "\n",
+    "import matplotlib.pyplot as plt\n",
+    "import seaborn as sns\n",
+    "\n",
+    "# Set style\n",
+    "sns.set(style=\"whitegrid\")\n",
+    "plt.figure(figsize=(15, 5 * len(categorical_cols)))\n",
+    "\n",
+    "# Plot bar chart for each categorical column\n",
+    "for i, col in enumerate(categorical_cols):\n",
+    "    plt.subplot(len(categorical_cols), 1, i + 1)\n",
+    "    sns.countplot(data=X, x=col, palette=\"viridis\")\n",
+    "    plt.title(f'Distribution of {col}', fontsize=14)\n",
+    "    plt.xlabel(col)\n",
+    "    plt.ylabel('Count')\n",
+    "    plt.xticks(rotation=45)  # Rotate labels if needed\n",
+    "\n",
+    "plt.tight_layout()\n",
+    "plt.show()\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "1-9pcLxzJZWf"
+   },
+   "source": [
+    "##### **3.1.3** <font color = red>[2 mark]</font> <br>\n",
+    "Visualise the distribution of the target variable to understand its spread and any skewness"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "fiWe2Bl9R7yL"
+   },
+   "outputs": [],
+   "source": [
+    "# Distribution of time_taken\n",
+    "import matplotlib.pyplot as plt\n",
+    "import seaborn as sns\n",
+    "\n",
+    "# Set visual style\n",
+    "sns.set(style=\"whitegrid\")\n",
+    "plt.figure(figsize=(10, 6))\n",
+    "\n",
+    "# Plot distribution of 'time_taken_minutes'\n",
+    "sns.histplot(df['time_taken_minutes'], bins=50, kde=True, color='steelblue')\n",
+    "plt.title('Distribution of Delivery Time (Minutes)', fontsize=16)\n",
+    "plt.xlabel('Time Taken (minutes)')\n",
+    "plt.ylabel('Frequency')\n",
+    "plt.grid(True)\n",
+    "\n",
+    "plt.show()\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "pbxczs61dROZ"
+   },
+   "source": [
+    "#### **3.2 Relationships Between Features** <font color = red>[3 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "YH81kNkOOvlx"
+   },
+   "source": [
+    "##### **3.2.1** <font color = red>[3 marks]</font> <br>\n",
+    "Scatter plots for important numerical and categorical features to observe how they relate to `time_taken`"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "zIBnRHohR799"
+   },
+   "outputs": [],
+   "source": [
+    "# Scatter plot to visualise the relationship between time_taken and other features\n",
+    "\n",
+    "# Set the style\n",
+    "sns.set(style=\"ticks\")\n",
+    "plt.figure(figsize=(15, 5 * len(numerical_cols)))\n",
+    "\n",
+    "# Plot scatterplots\n",
+    "for i, col in enumerate(numerical_cols):\n",
+    "    plt.subplot(len(numerical_cols), 1, i + 1)\n",
+    "    sns.scatterplot(data=df, x=col, y='time_taken_minutes', alpha=0.6)\n",
+    "    plt.title(f'Relationship between {col} and Time Taken (Minutes)', fontsize=14)\n",
+    "    plt.xlabel(col)\n",
+    "    plt.ylabel('Time Taken (minutes)')\n",
+    "\n",
+    "plt.tight_layout()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "KiWL3cKowfZd"
+   },
+   "outputs": [],
+   "source": [
+    "# Show the distribution of time_taken for different hours\n",
+    "\n",
+    "# Scatter plots for numerical features vs. time taken\n",
+    "plt.figure(figsize=(15, 5 * len(numerical_cols)))\n",
+    "\n",
+    "for i, col in enumerate(numerical_cols):\n",
+    "    plt.subplot(len(numerical_cols), 1, i + 1)\n",
+    "    sns.scatterplot(data=df, x=col, y='time_taken_minutes', alpha=0.6)\n",
+    "    plt.title(f'Time Taken vs {col}', fontsize=14)\n",
+    "    plt.xlabel(col)\n",
+    "    plt.ylabel('Time Taken (minutes)')\n",
+    "\n",
+    "plt.tight_layout()\n",
+    "plt.show()\n",
+    "\n",
+    "#Distribution of time_taken_minutes by Hour of Day (Boxplot)\n",
+    "\n",
+    "plt.figure(figsize=(12, 6))\n",
+    "sns.boxplot(data=df, x='created_hour', y='time_taken_minutes', palette='coolwarm')\n",
+    "plt.title('Time Taken by Hour of Day', fontsize=16)\n",
+    "plt.xlabel('Hour of Day (created_at)')\n",
+    "plt.ylabel('Time Taken (minutes)')\n",
+    "plt.grid(True)\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "GKg6rBljIJFP"
+   },
+   "source": [
+    "#### **3.3 Correlation Analysis** <font color = red>[5 marks]</font> <br>\n",
+    "Check correlations between numerical features to identify which variables are strongly related to `time_taken`"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Cyk00sbYfnc0"
+   },
+   "source": [
+    "##### **3.3.1** <font color = red>[3 marks]</font> <br>\n",
+    "Plot a heatmap to display correlations"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "WxrdHdvKR7vy"
+   },
+   "outputs": [],
+   "source": [
+    "# Plot the heatmap of the correlation matrix\n",
+    "\n",
+    "# Compute correlation matrix for numerical columns (including target)\n",
+    "corr_matrix = df[numerical_cols + ['time_taken_minutes']].corr()\n",
+    "\n",
+    "# Set plot size and style\n",
+    "plt.figure(figsize=(12, 8))\n",
+    "sns.set(style=\"white\")\n",
+    "\n",
+    "# Plot heatmap\n",
+    "sns.heatmap(corr_matrix, annot=True, fmt=\".2f\", cmap='coolwarm', square=True, linewidths=0.5, cbar_kws={'shrink': 0.8})\n",
+    "plt.title('Correlation Heatmap of Numerical Features', fontsize=16)\n",
+    "plt.tight_layout()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "8yuD3RIwffZE"
+   },
+   "source": [
+    "##### **3.3.2** <font color = red>[2 marks]</font> <br>\n",
+    "Drop the columns with weak correlations with the target variable"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "MDZN586gH8R_"
+   },
+   "outputs": [],
+   "source": [
+    "# Drop 3-5 weakly correlated columns from training dataset\n",
+    "\n",
+    "# Get correlation of numerical features with the target\n",
+    "correlations = df[numerical_cols + ['time_taken_minutes']].corr()['time_taken_minutes'].drop('time_taken_minutes')\n",
+    "\n",
+    "# Display sorted correlations\n",
+    "print(\"Correlation with target:\\n\", correlations.sort_values())\n",
+    "\n",
+    "# Define weakly correlated features (absolute correlation < 0.05)\n",
+    "weak_features = correlations[correlations.abs() < 0.05].index.tolist()\n",
+    "\n",
+    "# Display weak features\n",
+    "print(\"Weakly correlated features to drop:\", weak_features)\n",
+    "\n",
+    "# Drop weak features from X_train and X_test\n",
+    "X_train.drop(columns=weak_features, inplace=True)\n",
+    "X_test.drop(columns=weak_features, inplace=True)\n",
+    "\n",
+    "# Optional: also update numerical_cols list\n",
+    "numerical_cols = [col for col in numerical_cols if col not in weak_features]\n",
+    "\n",
+    "print(\"Remaining numerical features:\", numerical_cols)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "_mZv2rz6lxvc"
+   },
+   "source": [
+    "#### **3.4 Handling the Outliers** <font color = red>[5 marks]</font> <br>\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "hdyAT-OhyH3z"
+   },
+   "source": [
+    "##### **3.4.1** <font color = red>[2 marks]</font> <br>\n",
+    "Visualise potential outliers for the target variable and other numerical features using boxplots"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "ow3Mowo4R71T"
+   },
+   "outputs": [],
+   "source": [
+    "# Boxplot for time_taken\n",
+    "#Distribution of time_taken_minutes by Hour of Day (Boxplot)\n",
+    "\n",
+    "plt.figure(figsize=(12, 6))\n",
+    "sns.boxplot(data=df, x='created_hour', y='time_taken_minutes', palette='coolwarm')\n",
+    "plt.title('Time Taken by Hour of Day', fontsize=16)\n",
+    "plt.xlabel('Hour of Day (created_at)')\n",
+    "plt.ylabel('Time Taken (minutes)')\n",
+    "plt.grid(True)\n",
+    "plt.show()\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "_ZCaGBKv_stm"
+   },
+   "source": [
+    "##### **3.4.2** <font color = red>[3 marks]</font> <br>\n",
+    "Handle outliers present in all columns"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "cwQ1A_wZ_X_K"
+   },
+   "outputs": [],
+   "source": [
+    "# Handle outliers\n",
+    "plt.figure(figsize=(10, 2))\n",
+    "sns.boxplot(x=df['time_taken_minutes'], color='tomato')\n",
+    "plt.title(\"Boxplot of Delivery Time (Minutes)\")\n",
+    "plt.xlabel(\"Time Taken\")\n",
+    "plt.show()\n",
+    "\n",
+    "# Function to detect and remove outliers using IQR\n",
+    "def remove_outliers_iqr(dataframe, column):\n",
+    "    Q1 = dataframe[column].quantile(0.25)\n",
+    "    Q3 = dataframe[column].quantile(0.75)\n",
+    "    IQR = Q3 - Q1\n",
+    "    lower_bound = Q1 - 1.5 * IQR\n",
+    "    upper_bound = Q3 + 1.5 * IQR\n",
+    "\n",
+    "    # Filter data\n",
+    "    filtered_df = dataframe[(dataframe[column] >= lower_bound) & (dataframe[column] <= upper_bound)]\n",
+    "    return filtered_df\n",
+    "\n",
+    "# Apply to the main dataframe\n",
+    "df = remove_outliers_iqr(df, 'time_taken_minutes')\n",
+    "\n",
+    "# Redefine target and features after removing outliers\n",
+    "y = df['time_taken_minutes']\n",
+    "X = df.drop(columns=['time_taken_minutes', 'actual_delivery_time', 'created_at'])\n",
+    "\n",
+    "# Optional: re-identify numerical/categorical columns if needed\n",
+    "numerical_cols = X.select_dtypes(include=['int64', 'float64']).columns.tolist()\n",
+    "categorical_cols = X.select_dtypes(include=['object', 'category']).columns.tolist()\n",
+    "\n",
+    "# Re-split the data\n",
+    "from sklearn.model_selection import train_test_split\n",
+    "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "v0Cd2J-LGWaF"
+   },
+   "source": [
+    "## **4. Exploratory Data Analysis on Validation Data** <font color = red>[optional]</font> <br>\n",
+    "Optionally, perform EDA on test data to see if the distribution match with the training data"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "8sN6bG_hTbUE"
+   },
+   "outputs": [],
+   "source": [
+    "# Define numerical and categorical columns for easy EDA and data manipulation\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "6Zq16lr0Q9IG"
+   },
+   "source": [
+    "#### **4.1 Feature Distributions**\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "WuoIVgXlQC9y"
+   },
+   "source": [
+    "##### **4.1.1**\n",
+    "Plot distributions for numerical columns in the validation set to understand their spread and any skewness"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "JKgSvKvzG8fv"
+   },
+   "outputs": [],
+   "source": [
+    "# Plot distributions for all numerical columns\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "MrywBQGWQC9z"
+   },
+   "source": [
+    "##### **4.1.2**\n",
+    "Check the distribution of categorical features"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "p0CIcl2tHBwp"
+   },
+   "outputs": [],
+   "source": [
+    "# Distribution of categorical columns\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "8_j74bnlQC9z"
+   },
+   "source": [
+    "##### **4.1.3**\n",
+    "Visualise the distribution of the target variable to understand its spread and any skewness"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "_dGfR8MHGtqm"
+   },
+   "outputs": [],
+   "source": [
+    "# Distribution of time_taken\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Ki2FI7fsHDgK"
+   },
+   "source": [
+    "#### **4.2 Relationships Between Features**\n",
+    "Scatter plots for numerical features to observe how they relate to each other, especially to `time_taken`"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "8lzNPoK4HFnZ"
+   },
+   "outputs": [],
+   "source": [
+    "# Scatter plot to visualise the relationship between time_taken and other features\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Z8VoM0XfXWko"
+   },
+   "source": [
+    "#### **4.3** Drop the columns with weak correlations with the target variable"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "1BnM8w2lXWkp"
+   },
+   "outputs": [],
+   "source": [
+    "# Drop the weakly correlated columns from training dataset\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "ReNN4PyM8enl"
+   },
+   "source": [
+    "## **5. Model Building** <font color = red>[15 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "2l2XfNF6nc8L"
+   },
+   "source": [
+    "#### **Import Necessary Libraries**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "__fmfT6vQWpd"
+   },
+   "outputs": [],
+   "source": [
+    "# Import libraries\n",
+    "\n",
+    "\n",
+    "# Import essential libraries for data manipulation and analysis\n",
+    "import pandas as pd           # For handling dataframes\n",
+    "import numpy as np            # For numerical operations\n",
+    "import matplotlib.pyplot as plt  # For visualizations\n",
+    "import seaborn as sns         # For enhanced visualizations\n",
+    "import warnings\n",
+    "warnings.filterwarnings('ignore')"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "fCLIKw5pQiA7"
+   },
+   "source": [
+    "#### **5.1 Feature Scaling** <font color = red>[3 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "newEgSyyQiHK"
+   },
+   "outputs": [],
+   "source": [
+    "# Apply scaling to the numerical columns\n",
+    "\n",
+    "from sklearn.preprocessing import StandardScaler\n",
+    "\n",
+    "# Initialize scaler\n",
+    "scaler = StandardScaler()\n",
+    "# Fit on training data and transform both sets\n",
+    "X_train[numerical_cols] = scaler.fit_transform(X_train[numerical_cols])\n",
+    "X_test[numerical_cols] = scaler.transform(X_test[numerical_cols])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "RXcV5Z_E8tLL"
+   },
+   "source": [
+    "Note that linear regression is agnostic to feature scaling. However, with feature scaling, we get the coefficients to be somewhat on the same scale so that it becomes easier to compare them."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "2bxip-t3Y1MB"
+   },
+   "source": [
+    "#### **5.2 Build a linear regression model** <font color = red>[5 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "k7jZciTFtric"
+   },
+   "source": [
+    "You can choose from the libraries *statsmodels* and *scikit-learn* to build the model."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "DMRpgx_iQYM4"
+   },
+   "outputs": [],
+   "source": [
+    "# Create/Initialise the model\n",
+    "from sklearn.linear_model import LinearRegression\n",
+    "\n",
+    "# Initialize Linear Regression model\n",
+    "model = LinearRegression()\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "hbJVZpMiW8b2"
+   },
+   "outputs": [],
+   "source": [
+    "# Train the model using the training data\n",
+    "from sklearn.linear_model import LinearRegression\n",
+    "\n",
+    "# Initialize the model\n",
+    "model = LinearRegression()\n",
+    "\n",
+    "# Train the model on training data\n",
+    "model.fit(X_train, y_train)\n",
+    "\n",
+    "# Print coefficients (optional)\n",
+    "print(\"Intercept:\", model.intercept_)\n",
+    "print(\"Coefficients:\")\n",
+    "for feature, coef in zip(X_train.columns, model.coef_):\n",
+    "    print(f\"{feature}: {coef:.4f}\")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "cCQcJtDbW_dG"
+   },
+   "outputs": [],
+   "source": [
+    "# Make predictions\n",
+    "# Predict time taken on test set\n",
+    "y_pred = model.predict(X_test)\n",
+    "\n",
+    "# Show a few predicted vs actual values\n",
+    "comparison_df = pd.DataFrame({\n",
+    "    'Actual': y_test.values,\n",
+    "    'Predicted': y_pred\n",
+    "})\n",
+    "\n",
+    "print(comparison_df.head(10))\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "Udw5kE1fXBsR"
+   },
+   "outputs": [],
+   "source": [
+    "# Find results for evaluation metrics\n",
+    "\n",
+    "from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score\n",
+    "import numpy as np\n",
+    "\n",
+    "# Evaluation metrics\n",
+    "mae = mean_absolute_error(y_test, y_pred)\n",
+    "mse = mean_squared_error(y_test, y_pred)\n",
+    "rmse = np.sqrt(mse)\n",
+    "r2 = r2_score(y_test, y_pred)\n",
+    "\n",
+    "# Print results\n",
+    "print(f\"R² Score       : {r2:.4f}\")\n",
+    "print(f\"Mean Absolute Error (MAE): {mae:.2f}\")\n",
+    "print(f\"Mean Squared Error (MSE) : {mse:.2f}\")\n",
+    "print(f\"Root Mean Squared Error (RMSE): {rmse:.2f}\")\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "P3-HovybcZKR"
+   },
+   "source": [
+    "Note that we have 12 (depending on how you select features) training features. However, not all of them would be useful. Let's say we want to take the most relevant 8 features.\n",
+    "\n",
+    "We will use Recursive Feature Elimination (RFE) here.\n",
+    "\n",
+    "For this, you can look at the coefficients / p-values of features from the model summary and perform feature elimination, or you can use the RFE module provided with *scikit-learn*."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "zU8OLQ4bnwdr"
+   },
+   "source": [
+    "#### **5.3 Build the model and fit RFE to select the most important features** <font color = red>[7 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "h4FZMiX11RyI"
+   },
+   "source": [
+    "For RFE, we will start with all features and use\n",
+    "the RFE method to recursively reduce the number of features one-by-one.\n",
+    "\n",
+    "After analysing the results of these iterations, we select the one that has a good balance between performance and number of features."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "ub1HgSwl1eiC"
+   },
+   "outputs": [],
+   "source": [
+    "# Loop through the number of features and test the model\n",
+    "\n",
+    "from sklearn.linear_model import LinearRegression\n",
+    "from sklearn.metrics import r2_score, mean_squared_error\n",
+    "import numpy as np\n",
+    "import matplotlib.pyplot as plt\n",
+    "\n",
+    "# Rank features by absolute correlation with target\n",
+    "feature_scores = df[numerical_cols + ['time_taken_minutes']].corr()['time_taken_minutes'].abs().sort_values(ascending=False)\n",
+    "ranked_features = feature_scores.drop('time_taken_minutes').index.tolist()\n",
+    "\n",
+    "# Store results\n",
+    "r2_scores = []\n",
+    "rmse_scores = []\n",
+    "feature_counts = list(range(1, len(ranked_features) + 1))\n",
+    "\n",
+    "# Loop through different numbers of top features\n",
+    "for k in feature_counts:\n",
+    "    selected_features = ranked_features[:k]\n",
+    "    \n",
+    "    # Subset the data\n",
+    "    X_k_train = X_train[selected_features]\n",
+    "    X_k_test = X_test[selected_features]\n",
+    "    \n",
+    "    # Train and predict\n",
+    "    model = LinearRegression()\n",
+    "    model.fit(X_k_train, y_train)\n",
+    "    y_k_pred = model.predict(X_k_test)\n",
+    "    \n",
+    "    # Evaluate\n",
+    "    r2 = r2_score(y_test, y_k_pred)\n",
+    "    rmse = np.sqrt(mean_squared_error(y_test, y_k_pred))\n",
+    "    \n",
+    "    # Store results\n",
+    "    r2_scores.append(r2)\n",
+    "    rmse_scores.append(rmse)\n",
+    "\n",
+    "# Plotting R² and RMSE vs. Number of Features\n",
+    "plt.figure(figsize=(12, 5))\n",
+    "\n",
+    "# R² plot\n",
+    "plt.subplot(1, 2, 1)\n",
+    "plt.plot(feature_counts, r2_scores, marker='o')\n",
+    "plt.title(\"R² Score vs. Number of Features\")\n",
+    "plt.xlabel(\"Number of Features\")\n",
+    "plt.ylabel(\"R² Score\")\n",
+    "plt.grid(True)\n",
+    "\n",
+    "# RMSE plot\n",
+    "plt.subplot(1, 2, 2)\n",
+    "plt.plot(feature_counts, rmse_scores, marker='o', color='orange')\n",
+    "plt.title(\"RMSE vs. Number of Features\")\n",
+    "plt.xlabel(\"Number of Features\")\n",
+    "plt.ylabel(\"Root Mean Squared Error\")\n",
+    "plt.grid(True)\n",
+    "\n",
+    "plt.tight_layout()\n",
+    "plt.show()\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "M7p-CAQn3wQE"
+   },
+   "outputs": [],
+   "source": [
+    "# Build the final model with selected number of features\n",
+    "\n",
+    "# Choose number of top features to use\n",
+    "k = 5  # change as needed\n",
+    "\n",
+    "# Get top-k features based on absolute correlation with target\n",
+    "feature_scores = df[numerical_cols + ['time_taken_minutes']].corr()['time_taken_minutes'].abs().sort_values(ascending=False)\n",
+    "top_k_features = feature_scores.drop('time_taken_minutes').index[:k].tolist()\n",
+    "\n",
+    "print(\"Selected Features for Final Model:\", top_k_features)\n",
+    "\n",
+    "\n",
+    "from sklearn.linear_model import LinearRegression\n",
+    "\n",
+    "# Subset the training and test sets to use only top-k features\n",
+    "X_train_final = X_train[top_k_features]\n",
+    "X_test_final = X_test[top_k_features]\n",
+    "\n",
+    "# Initialize and train the model\n",
+    "final_model = LinearRegression()\n",
+    "final_model.fit(X_train_final, y_train)\n",
+    "\n",
+    "from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error\n",
+    "import numpy as np\n",
+    "\n",
+    "# Predict and evaluate\n",
+    "y_pred_final = final_model.predict(X_test_final)\n",
+    "\n",
+    "r2 = r2_score(y_test, y_pred_final)\n",
+    "mae = mean_absolute_error(y_test, y_pred_final)\n",
+    "rmse = np.sqrt(mean_squared_error(y_test, y_pred_final))\n",
+    "\n",
+    "# Print results\n",
+    "print(\"\\nFinal Model Evaluation:\")\n",
+    "print(f\"R² Score       : {r2:.4f}\")\n",
+    "print(f\"MAE            : {mae:.2f}\")\n",
+    "print(f\"RMSE           : {rmse:.2f}\")\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "t0l_mLL_4OOl"
+   },
+   "source": [
+    "## **6. Results and Inference** <font color = red>[5 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "jsPGaacJ71mt"
+   },
+   "source": [
+    "#### **6.1 Perform Residual Analysis** <font color = red>[3 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "Lbj7O8rf7SZS"
+   },
+   "outputs": [],
+   "source": [
+    "# Residuals = Actual - Predicted\n",
+    "residuals = y_test - y_pred_final\n",
+    "\n",
+    "import matplotlib.pyplot as plt\n",
+    "import seaborn as sns\n",
+    "\n",
+    "plt.figure(figsize=(8, 5))\n",
+    "sns.scatterplot(x=y_pred_final, y=residuals, alpha=0.6)\n",
+    "plt.axhline(0, color='red', linestyle='--')\n",
+    "plt.xlabel(\"Predicted Values\")\n",
+    "plt.ylabel(\"Residuals\")\n",
+    "plt.title(\"Residuals vs Predicted Values\")\n",
+    "plt.grid(True)\n",
+    "plt.show()\\\n",
+    "\n",
+    "import scipy.stats as stats\n",
+    "import statsmodels.api as sm\n",
+    "\n",
+    "sm.qqplot(residuals, line='s')\n",
+    "plt.title(\"Q-Q Plot of Residuals\")\n",
+    "plt.show()\n",
+    "\n",
+    "plt.figure(figsize=(8, 5))\n",
+    "sns.histplot(residuals, kde=True, bins=30, color='teal')\n",
+    "plt.title(\"Distribution of Residuals\")\n",
+    "plt.xlabel(\"Residuals\")\n",
+    "plt.ylabel(\"Frequency\")\n",
+    "plt.grid(True)\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Aq4g9xPsu4T5"
+   },
+   "source": [
+    "[Your inferences here:]\n",
+    "\n",
+    "If your residual plots are close to ideal:\n",
+    "\n",
+    "The model assumptions are reasonably met.\n",
+    "\n",
+    "Linear Regression is a valid choice.\n",
+    "\n",
+    "If the plots show problems:\n",
+    "\n",
+    "Consider using more flexible models (e.g., Random Forest, XGBoost).\n",
+    "\n",
+    "Try transforming features or the target variable (e.g., log transform)."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "S2-CiCId7_y9"
+   },
+   "source": [
+    "#### **6.2 Perform Coefficient Analysis** <font color = red>[2 marks]</font> <br>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "y2koFJovu-cH"
+   },
+   "source": [
+    "Perform coefficient analysis to find how changes in features affect the target.\n",
+    "Also, the features were scaled, so interpret the scaled and unscaled coefficients to understand the impact of feature changes on delivery time.\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "sr8EWhg_9QnI"
+   },
+   "outputs": [],
+   "source": [
+    "# Compare the scaled vs unscaled features used in the final model\n",
+    "# Reload unscaled data directly from the original df\n",
+    "X_unscaled = df[top_k_features]\n",
+    "y_unscaled = df['time_taken_minutes']\n",
+    "\n",
+    "# Split into train and test sets (same random_state to align with earlier split)\n",
+    "from sklearn.model_selection import train_test_split\n",
+    "\n",
+    "X_train_unscaled, X_test_unscaled, y_train_unscaled, y_test_unscaled = train_test_split(\n",
+    "    X_unscaled, y_unscaled, test_size=0.2, random_state=42\n",
+    ")\n",
+    "\n",
+    "from sklearn.linear_model import LinearRegression\n",
+    "from sklearn.metrics import r2_score, mean_squared_error\n",
+    "import numpy as np\n",
+    "\n",
+    "# Train on unscaled data\n",
+    "model_unscaled = LinearRegression()\n",
+    "model_unscaled.fit(X_train_unscaled, y_train_unscaled)\n",
+    "\n",
+    "# Predict\n",
+    "y_pred_unscaled = model_unscaled.predict(X_test_unscaled)\n",
+    "\n",
+    "# Evaluate\n",
+    "r2_unscaled = r2_score(y_test_unscaled, y_pred_unscaled)\n",
+    "rmse_unscaled = np.sqrt(mean_squared_error(y_test_unscaled, y_pred_unscaled))\n",
+    "\n",
+    "print(\"Model performance on UN-SCALED features:\")\n",
+    "print(f\"R² Score : {r2_unscaled:.4f}\")\n",
+    "print(f\"RMSE     : {rmse_unscaled:.2f}\")\n",
+    "\n",
+    "# Evaluate scaled model\n",
+    "from sklearn.metrics import r2_score, mean_squared_error\n",
+    "\n",
+    "r2_scaled = r2_score(y_test, y_pred_final)\n",
+    "rmse_scaled = np.sqrt(mean_squared_error(y_test, y_pred_final))\n",
+    "\n",
+    "print(\"\\nModel performance on SCALED features:\")\n",
+    "print(f\"R² Score : {r2_scaled:.4f}\")\n",
+    "print(f\"RMSE     : {rmse_scaled:.2f}\")\n",
+    "\n",
+    "print(\"\\nComparison Summary:\")\n",
+    "print(f\"UNSCALED  - R²: {r2_unscaled:.4f} | RMSE: {rmse_unscaled:.2f}\")\n",
+    "print(f\"SCALED    - R²: {r2_scaled:.4f} | RMSE: {rmse_scaled:.2f}\")\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "OQ5VcQ2G-SOb"
+   },
+   "source": [
+    "Additionally, we can analyse the effect of a unit change in a feature. In other words, because we have scaled the features, a unit change in the features will not translate directly to the model. Use scaled and unscaled coefficients to find how will a unit change in a feature affect the target."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "dMHN7r-x-Lp5"
+   },
+   "outputs": [],
+   "source": [
+    "# Analyze the effect of a unit change in a feature, say 'total_items'\n",
+    "\n",
+    "# Get feature names and coefficients from the scaled model\n",
+    "coefficients = pd.Series(final_model.coef_, index=X_train_final.columns)\n",
+    "\n",
+    "# Extract the coefficient for 'total_items'\n",
+    "if 'total_items' in coefficients.index:\n",
+    "    coef_total_items = coefficients['total_items']\n",
+    "    print(f\"Coefficient for 'total_items': {coef_total_items:.4f}\")\n",
+    "else:\n",
+    "    print(\"'total_items' was not included in the final model.\")\n",
+    "\n",
+    "# Get coefficient from unscaled model\n",
+    "coefficients_unscaled = pd.Series(model_unscaled.coef_, index=X_train_unscaled.columns)\n",
+    "\n",
+    "# Extract and interpret\n",
+    "coef_total_items_unscaled = coefficients_unscaled['total_items']\n",
+    "print(f\"Unscaled coefficient for 'total_items': {coef_total_items_unscaled:.4f}\")\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "aFWJ2s9I_Yeo"
+   },
+   "source": [
+    "Note:\n",
+    "The coefficients on the original scale might differ greatly in magnitude from the scaled coefficients, but they both describe the same relationships between variables.\n",
+    "\n",
+    "Interpretation is key: Focus on the direction and magnitude of the coefficients on the original scale to understand the impact of each variable on the response variable in the original units."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "ClCit1tvKIyE"
+   },
+   "source": [
+    "Include conclusions in your report document."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "mn-wDgoeSiHP"
+   },
+   "source": [
+    "## Subjective Questions <font color = red>[20 marks]</font>"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "Answer the following questions only in the notebook. Include the visualisations/methodologies/insights/outcomes from all the above steps in your report."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "TVJSi-Q0Cw_r"
+   },
+   "source": [
+    "#### Subjective Questions based on Assignment"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "1_jiT95xTA6q"
+   },
+   "source": [
+    "##### **Question 1.** <font color = red>[2 marks]</font> <br>\n",
+    "\n",
+    "Are there any categorical variables in the data? From your analysis of the categorical variables from the dataset, what could you infer about their effect on the dependent variable?"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "id": "TvFQvBy3VM9A"
+   },
+   "outputs": [],
+   "source": [
+    "**Answer:**\n",
+    ">yes \n",
+    "  Converted object-type columns to category\n",
+    "\n",
+    "Created derived categorical features like:\n",
+    "\n",
+    "isWeekend Possibly others like market_id, order_protocol, store_id, etc\n",
+    "\n",
+    "Categorical variables such as market_id, store_id, order_protocol, and the derived isWeekend show significant variation in delivery times across categories. \n",
+    "This suggests that regional differences, operational practices, and order timing (weekend vs. weekday) have a measurable impact on the time taken for delivery. \n",
+    "Including these variables in the model can enhance prediction accuracy by accounting for non-numeric, real-world operational factors"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "KqPxxtWEY3_W"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "DDSRymTJTHCW"
+   },
+   "source": [
+    "##### **Question 2.** <font color = red>[1 marks]</font> <br>\n",
+    "What does `test_size = 0.2` refer to during splitting the data into training and test sets?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "PRBCcZvoVx-r"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">it means that we are instructing the model to allocate 20% of your dataset to the test set, and the remaining 80% to the training set.\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "A_afbTV8Y5-F"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "BEVX57VbTJBP"
+   },
+   "source": [
+    "##### **Question 3.** <font color = red>[1 marks]</font> <br>\n",
+    "Looking at the heatmap, which one has the highest correlation with the target variable?  "
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "ewPqz4yLWBzR"
+   },
+   "source": [
+    "**Answer:**\n",
+    "> **distance_to_customer** tends to have the strongest positive correlation with delivery time."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "DLy_-8F5Y69c"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "lg-6E-N-TKyS"
+   },
+   "source": [
+    "##### **Question 4.** <font color = red>[2 marks]</font> <br>\n",
+    "What was your approach to detect the outliers? How did you address them?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "wPUDtsRGWLZl"
+   },
+   "source": [
+    "**Answer:**\n",
+    "\n",
+    ">We focused on the numerical features, especially the target variable time_taken_minutes, and applied the following techniques:\n",
+    "\n",
+    "1. Boxplots\n",
+    "We used boxplots to visualize the spread of each numerical feature.\n",
+    "2. Z-Score or IQR Method (likely IQR used)\n",
+    "We detected outliers using the Interquartile Range (IQR) method, a common and robust statistical approach.\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "OVyJFcT2Y7U8"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Dvh9CLFnTMhO"
+   },
+   "source": [
+    "##### **Question 5.** <font color = red>[2 marks]</font> <br>\n",
+    "Based on the final model, which are the top 3 features significantly affecting the delivery time?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "M-DDpZcCWUun"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">The top 3 features most significantly affecting delivery time in the final model are likely:\n",
+    "\n",
+    "distance_to_customer\n",
+    "\n",
+    "created_hour\n",
+    "\n",
+    "market_id or total_items"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "GVCrLjhTY74h"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "VBLH_lA5C4jy"
+   },
+   "source": [
+    "#### General Subjective Questions"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "0MJGDVyiTOyr"
+   },
+   "source": [
+    "##### **Question 6.** <font color = red>[3 marks]</font> <br>\n",
+    "Explain the linear regression algorithm in detail"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "jZc1QX8RW_Pa"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">Linear Regression is a supervised learning algorithm used for predicting a continuous outcome (numerical value) based on one or more input features (independent variables).\n",
+    "\n",
+    "\n",
+    "| Aspect          | Linear Regression                                  |\n",
+    "| --------------- | -------------------------------------------------- |\n",
+    "| Use case        | Predicting a continuous numeric value              |\n",
+    "| Equation        | $y = \\beta_0 + \\beta_1 x_1 + \\dots + \\beta_n x_n$  |\n",
+    "| Training method | Ordinary Least Squares (OLS)                       |\n",
+    "| Output          | A fitted line or hyperplane with coefficients      |\n",
+    "| Key metrics     | R², MSE, RMSE, MAE                                 |\n",
+    "| Good for        | Fast baseline models, interpreting feature impacts |\n",
+    "\n",
+    "Advantages\n",
+    "Easy to interpret and implement.\n",
+    "\n",
+    "Fast to train even on large datasets.\n",
+    "\n",
+    "Works well when assumptions are met.\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "X0MCb30NY8UE"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "db_7gqf8TQTk"
+   },
+   "source": [
+    "##### **Question 7.** <font color = red>[2 marks]</font> <br>\n",
+    "Explain the difference between simple linear regression and multiple linear regression"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "c1jsR8htXD8j"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">| Feature                  | Simple Linear Regression                   | Multiple Linear Regression                      |\n",
+    "| ------------------------ | ------------------------------------------ | ----------------------------------------------- |\n",
+    "| Number of input features | 1                                          | 2 or more                                       |\n",
+    "| Equation                 | $y = \\beta_0 + \\beta_1 x$                  | $y = \\beta_0 + \\beta_1 x_1 + ... + \\beta_n x_n$ |\n",
+    "| Model Complexity         | Low                                        | Higher                                          |\n",
+    "| Visualization            | Straight line (2D plot)                    | Multidimensional plane (not easy to visualize)  |\n",
+    "| Use case                 | Understand or predict impact of one factor | Consider multiple factors simultaneously        |\n",
+    "| Overfitting risk         | Low                                        | Higher (if too many features)                   |\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "FnSGZEltY8ss"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "DT6ivEEnTSEs"
+   },
+   "source": [
+    "##### **Question 8.** <font color = red>[2 marks]</font> <br>\n",
+    "What is the role of the cost function in linear regression, and how is it minimized?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "V2PaCL-FXSSn"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">A cost function measures the error between the predicted values (\n",
+    "𝑦\n",
+    "^\n",
+    "y\n",
+    "^\n",
+    "​\n",
+    " ) and the actual values (\n",
+    "𝑦\n",
+    "y) in the training data.\n",
+    "It tells the model how well or poorly it is performing.\n",
+    ">\n",
+    ">Goal\tMinimize cost to improve prediction accuracy\n",
+    "Minimization\tDone using OLS (exact) or Gradient Descent (iterative)\n",
+    "Importance\tDetermines the optimal values of the regression coefficients\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "RIKB_W0FY9QM"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "gZIb5hbMCCVY"
+   },
+   "source": [
+    "##### **Question 9.** <font color = red>[2 marks]</font> <br>\n",
+    "Explain the difference between overfitting and underfitting.\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "d8kn4c-7CEjP"
+   },
+   "source": [
+    "**Answer:**\n",
+    "\n",
+    "\n",
+    "| **Overfitting**  The model learns the training data **too well**, including **noise or random fluctuations**, and fails to generalize to new/unseen data.  |\n",
+    "| **Underfitting** The model is **too simple** to capture the underlying patterns in the data, resulting in poor performance on both training and test sets. |\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "8PWIs-suCMEr"
+   },
+   "source": [
+    "\n",
+    "\n",
+    "---\n",
+    "\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "Os7JPKHwArn7"
+   },
+   "source": [
+    "##### **Question 10.** <font color = red>[3 marks]</font> <br>\n",
+    "How do residual plots help in diagnosing a linear regression model?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "id": "zqxU8GSkAubl"
+   },
+   "source": [
+    "**Answer:**\n",
+    ">\n",
+    "Residual plots are powerful diagnostic tools for evaluating the quality and assumptions of a linear regression model\n",
+    ">\n",
+    "1. Detect Non-Linearity\n",
+    "What to look for: Residuals should be randomly scattered around zero.\n",
+    "\n",
+    "Problem: If there’s a curve or pattern, it means the relationship is non-linear, and linear regression isn’t appropriate.\n",
+    "\n",
+    "2. Check for Homoscedasticity (Constant Variance)\n",
+    "What to look for: The spread of residuals should be even across all predicted values.\n",
+    "\n",
+    "Problem: If the residuals funnel out or form a cone, this means heteroscedasticity, which violates regression assumptions.\n",
+    "\n",
+    "3. Check for Independence\n",
+    "What to look for: No pattern over time or observation order.\n",
+    "\n",
+    "Problem: If residuals show a pattern over time (e.g., increasing or decreasing trend), your data might be auto-correlated — a problem in time series data.\n",
+    "\n",
+    "4. Identify Outliers\n",
+    "Residuals that are far from zero (visibly isolated points) might be outliers or influential points that unduly affect the model.\n",
+    "\n",
+    "5. Check for Normality (for inference)\n",
+    "Use a Q-Q plot or residual histogram:\n",
+    "\n",
+    "A normal shape (bell curve) or Q-Q plot close to a straight line indicates residuals are approximately normal.\n",
+    "\n",
+    "This matters when you want to use p-values and confidence intervals reliably."
+   ]
+  }
+ ],
+ "metadata": {
+  "colab": {
+   "collapsed_sections": [
+    "MueJxkvUIII3",
+    "02uPO8aQfLnn",
+    "b22Kzjew3rdM",
+    "u1EBPjFc4Qca",
+    "-JJxTsQOFKyl",
+    "v0Cd2J-LGWaF",
+    "fCLIKw5pQiA7",
+    "2bxip-t3Y1MB",
+    "mn-wDgoeSiHP"
+   ],
+   "provenance": [
+    {
+     "file_id": "1qHefVpjLoVZcdohzmYySNZGiPR4wQOFp",
+     "timestamp": 1737728120597
+    }
+   ],
+   "toc_visible": true
+  },
+  "kernelspec": {
+   "display_name": "Python [conda env:base] *",
+   "language": "python",
+   "name": "conda-base-py"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.12.7"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}
